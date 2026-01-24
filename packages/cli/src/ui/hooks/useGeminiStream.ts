@@ -314,7 +314,7 @@ export const useGeminiStream = (
           const details =
             toolCall.confirmationDetails as ToolCallConfirmationDetails;
           if (details?.onConfirm) {
-            details.onConfirm(outcome);
+            void details.onConfirm(outcome);
           }
         } else {
           debugLogger.warn(
@@ -332,13 +332,6 @@ export const useGeminiStream = (
       webServer.broadcastToolUpdate(toolCalls);
     }
   }, [toolCalls]);
-
-  const pendingToolCallGroupDisplay = useMemo(
-    () =>
-      toolCalls.length ? mapTrackedToolCallsToDisplay(toolCalls) : undefined,
-    [toolCalls],
-  );
-  );
 
   // Reset tracking when a new batch of tools starts
   useEffect(() => {

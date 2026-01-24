@@ -724,32 +724,36 @@ export class GeminiServer {
       }
     });
 
-    this.app.post('/api/files/content', this.requireConfig, async (req, res) => {
-      try {
-        const { path: filePath, content } = req.body;
-        if (!filePath || content === undefined) {
-          res.status(400).json({ error: 'Path and content required' });
-          return;
+    this.app.post(
+      '/api/files/content',
+      this.requireConfig,
+      async (req, res) => {
+        try {
+          const { path: filePath, content } = req.body;
+          if (!filePath || content === undefined) {
+            res.status(400).json({ error: 'Path and content required' });
+            return;
+          }
+
+          const absPath = path.resolve(this.config!.getTargetDir(), filePath);
+          await fs.writeFile(absPath, content);
+
+          res.json({ status: 'ok' });
+        } catch (error: unknown) {
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
+          res.status(500).json({ error: errorMessage });
         }
-
-        const absPath = path.resolve(this.config!.getTargetDir(), filePath);
-        await fs.writeFile(absPath, content);
-
-        res.json({ status: 'ok' });
-      } catch (error: unknown) {
-        const errorMessage =
-          error instanceof Error ? error.message : String(error);
-        res.status(500).json({ error: errorMessage });
-      }
-    });
+      },
+    );
   }
 
   private setupSessionRoutes(): void {
-    const hasUserOrAssistantMessage = (messages: MessageRecord[]): boolean => messages.some(
-        (msg) => msg.type === 'user' || msg.type === 'gemini',
-      );
+    const hasUserOrAssistantMessage = (messages: MessageRecord[]): boolean =>
+      messages.some((msg) => msg.type === 'user' || msg.type === 'gemini');
 
-    const cleanMessage = (message: string): string => message
+    const cleanMessage = (message: string): string =>
+      message
         .replace(/\n+/g, ' ')
         .replace(/\s+/g, ' ')
         .replace(/[^\x20-\x7E]+/g, '')
@@ -1359,7 +1363,10 @@ export class GeminiServer {
 
   private async processStandaloneMessage(
     ws: WebSocket,
-    data: { content: string; images?: Array<{ mimeType: string; data: string }> },
+    data: {
+      content: string;
+      images?: Array<{ mimeType: string; data: string }>;
+    },
     sessionAbortController: AbortController,
     connectionId: string,
     confirmationCallbacks: Map<
@@ -1499,14 +1506,19 @@ export class GeminiServer {
                     },
                   };
 
-                  if (tc.status === 'awaiting_approval' && tc.confirmationDetails) {
+                  if (
+                    tc.status === 'awaiting_approval' &&
+                    tc.confirmationDetails
+                  ) {
                     return {
                       ...base,
                       confirmationDetails: {
-                        type: (tc.confirmationDetails as Record<string, unknown>)
-                          ?.type,
-                        title: (tc.confirmationDetails as Record<string, unknown>)
-                          ?.title,
+                        type: (
+                          tc.confirmationDetails as Record<string, unknown>
+                        )?.type,
+                        title: (
+                          tc.confirmationDetails as Record<string, unknown>
+                        )?.title,
                         command: (
                           tc.confirmationDetails as Record<string, unknown>
                         )?.command,
@@ -1527,7 +1539,10 @@ export class GeminiServer {
                     return {
                       ...base,
                       resultDisplay: tc.response.resultDisplay,
-                      error: tc.status === 'error' ? tc.response.error?.message : undefined,
+                      error:
+                        tc.status === 'error'
+                          ? tc.response.error?.message
+                          : undefined,
                     };
                   }
 
@@ -1705,6 +1720,7 @@ export class GeminiServer {
               cacheTtl: 0,
               enableRecursiveFileSearch: config.getEnableRecursiveFileSearch(),
               enableFuzzySearch: config.getFileFilteringEnableFuzzySearch(),
+              fileDiscoveryService: config.getFileService(),
             };
             const fileSearch = FileSearchFactory.create(options);
             await fileSearch.initialize();

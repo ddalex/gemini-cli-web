@@ -56,7 +56,7 @@ export async function crawl(options: CrawlOptions): Promise<string[]> {
       .withRelativePaths()
       .withDirs()
       .withPathSeparator('/') // Always use unix style paths
-      .filter((path, isDirectory) => {
+      .filter((path: string, isDirectory: boolean) => {
         if (!isDirectory) {
           fileCount++;
           if (fileCount > maxFiles) {
@@ -66,7 +66,7 @@ export async function crawl(options: CrawlOptions): Promise<string[]> {
         }
         return true;
       })
-      .exclude((_, dirPath) => {
+      .exclude((_: string, dirPath: string) => {
         if (fileCount > maxFiles) {
           truncated = true;
           return true;

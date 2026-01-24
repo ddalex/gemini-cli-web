@@ -143,7 +143,6 @@ import { NewAgentsChoice } from './components/NewAgentsNotification.js';
 import { isSlashCommand } from './utils/commandUtils.js';
 import { useTerminalTheme } from './hooks/useTerminalTheme.js';
 import { isITerm2 } from './utils/terminalUtils.js';
-import { useInactivityTimer } from './hooks/useInactivityTimer.js';
 import type { GeminiServer } from '@google/gemini-cli-server';
 
 function isToolExecuting(pendingHistoryItems: HistoryItemWithoutId[]) {

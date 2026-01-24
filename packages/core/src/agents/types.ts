@@ -12,7 +12,6 @@ import type { Content, FunctionDeclaration } from '@google/genai';
 import type { AnyDeclarativeTool } from '../tools/tools.js';
 import { type z } from 'zod';
 import type { ModelConfig } from '../services/modelConfigService.js';
-import type { AnySchema } from 'ajv';
 import type { A2AAuthConfig } from './auth-provider/types.js';
 
 /**
@@ -164,7 +163,8 @@ export interface ToolConfig {
  * Configures the expected inputs (parameters) for the agent.
  */
 export interface InputConfig {
-  inputSchema: AnySchema;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  inputSchema: any;
 }
 
 /**

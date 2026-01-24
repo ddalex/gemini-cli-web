@@ -266,7 +266,6 @@ export async function parseArguments(
           description: 'Path to a file to record model responses for testing.',
           hidden: true,
         })
-<<<<<<< HEAD
         .option('raw-output', {
           type: 'boolean',
           description:
@@ -275,7 +274,7 @@ export async function parseArguments(
         .option('accept-raw-output-risk', {
           type: 'boolean',
           description: 'Suppress the security warning when using --raw-output.',
-=======
+        })
         // Web UI options
         .option('web', {
           type: 'boolean',
@@ -294,7 +293,6 @@ export async function parseArguments(
         .option('no-browser', {
           type: 'boolean',
           description: "Don't auto-open browser when starting Web UI",
->>>>>>> 9a99ea06d (syncing CLI and Web UIs)
         }),
     )
     // Register MCP subcommands

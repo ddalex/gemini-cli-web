@@ -315,24 +315,21 @@ export async function startInteractiveUI(
   const { stdout: inkStdout, stderr: inkStderr } = createWorkingStdio();
 
   // Create wrapper component to use hooks inside render
-      const AppWrapper = () => {
-      useKittyKeyboardProtocol();
-      return (
-        <SettingsContext.Provider value={settings}>
-          <KeypressProvider
-            config={config}
-            debugKeystrokeLogging={settings.merged.general.debugKeystrokeLogging}
+  const AppWrapper = () => {
+    useKittyKeyboardProtocol();
+    return (
+      <SettingsContext.Provider value={settings}>
+        <KeypressProvider
+          config={config}
+          debugKeystrokeLogging={settings.merged.general.debugKeystrokeLogging}
+        >
+          <MouseProvider
+            mouseEventsEnabled={mouseEventsEnabled}
+            debugKeystrokeLogging={
+              settings.merged.general.debugKeystrokeLogging
+            }
           >
-<<<<<<< HEAD
             <TerminalProvider>
-=======
-            <MouseProvider
-              mouseEventsEnabled={mouseEventsEnabled}
-              debugKeystrokeLogging={
-                settings.merged.general.debugKeystrokeLogging
-              }
-            >
->>>>>>> 5e5e70c64 (feat(server): local web server and CLI integration)
               <ScrollProvider>
                 <SessionStatsProvider>
                   <VimModeProvider settings={settings}>
@@ -342,29 +339,17 @@ export async function startInteractiveUI(
                       version={version}
                       resumedSessionData={resumedSessionData}
                       initializationResult={initializationResult}
-<<<<<<< HEAD
-=======
                       webServer={webServerInstance}
->>>>>>> 5e5e70c64 (feat(server): local web server and CLI integration)
                     />
                   </VimModeProvider>
                 </SessionStatsProvider>
               </ScrollProvider>
-<<<<<<< HEAD
             </TerminalProvider>
           </MouseProvider>
         </KeypressProvider>
       </SettingsContext.Provider>
     );
   };
-
-=======
-            </MouseProvider>
-          </KeypressProvider>
-        </SettingsContext.Provider>
-      );
-    };
->>>>>>> 5e5e70c64 (feat(server): local web server and CLI integration)
   const instance = render(
     process.env['DEBUG'] ? (
       <React.StrictMode>

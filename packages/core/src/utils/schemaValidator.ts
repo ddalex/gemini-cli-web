@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import AjvPkg, { type AnySchema, type Ajv } from 'ajv';
+import AjvPkg, { type Ajv } from 'ajv';
 // Ajv2020 is the documented way to use draft-2020-12: https://ajv.js.org/json-schema.html#draft-2020-12
 // eslint-disable-next-line import/no-internal-modules
 import Ajv2020Pkg from 'ajv/dist/2020.js';
@@ -45,7 +45,8 @@ const DRAFT_2020_12_SCHEMA = 'https://json-schema.org/draft/2020-12/schema';
 /**
  * Returns the appropriate validator based on schema's $schema field.
  */
-function getValidator(schema: AnySchema): Ajv {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function getValidator(schema: any): Ajv {
   if (
     typeof schema === 'object' &&
     schema !== null &&
@@ -74,7 +75,8 @@ export class SchemaValidator {
       return 'Value of params must be an object';
     }
 
-    const anySchema = schema as AnySchema;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const anySchema = schema as any;
     const validator = getValidator(anySchema);
 
     // Try to compile and validate; skip validation if schema can't be compiled.
@@ -108,7 +110,8 @@ export class SchemaValidator {
    * Validates a JSON schema itself. Returns null if the schema is valid,
    * otherwise returns a string describing the validation errors.
    */
-  static validateSchema(schema: AnySchema | undefined): string | null {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  static validateSchema(schema: any | undefined): string | null {
     if (!schema) {
       return null;
     }
