@@ -128,6 +128,7 @@ import { useIncludeDirsTrust } from './hooks/useIncludeDirsTrust.js';
 import { isWorkspaceTrusted } from '../config/trustedFolders.js';
 import { useAlternateBuffer } from './hooks/useAlternateBuffer.js';
 import { useSettings } from './contexts/SettingsContext.js';
+import { useWebInputRegistration } from './hooks/useWebInputRegistration.js';
 import { terminalCapabilityManager } from './utils/terminalCapabilityManager.js';
 import { useInputHistoryStore } from './hooks/useInputHistoryStore.js';
 import { useBanner } from './hooks/useBanner.js';
@@ -142,6 +143,8 @@ import { NewAgentsChoice } from './components/NewAgentsNotification.js';
 import { isSlashCommand } from './utils/commandUtils.js';
 import { useTerminalTheme } from './hooks/useTerminalTheme.js';
 import { isITerm2 } from './utils/terminalUtils.js';
+import { useInactivityTimer } from './hooks/useInactivityTimer.js';
+import type { GeminiServer } from '@google/gemini-cli-server';
 
 function isToolExecuting(pendingHistoryItems: HistoryItemWithoutId[]) {
   return pendingHistoryItems.some((item) => {
@@ -170,6 +173,7 @@ interface AppContainerProps {
   version: string;
   initializationResult: InitializationResult;
   resumedSessionData?: ResumedSessionData;
+  webServer?: GeminiServer | null;
 }
 
 /**
@@ -351,6 +355,11 @@ export const AppContainer = (props: AppContainerProps) => {
       await config.initialize();
       setConfigInitialized(true);
       startupProfiler.flush(config);
+
+      // Inject chat into web server if available
+      if (props.webServer && config.getGeminiClient()?.isInitialized()) {
+        props.webServer.setChatInstance(config.getGeminiClient().getChat());
+      }
 
       const sessionStartSource = resumedSessionData
         ? SessionStartSource.Resume
@@ -1108,6 +1117,12 @@ Logging in with Google... Restarting Gemini CLI to continue.
     clearConsoleMessagesState();
     refreshStatic();
   }, [historyManager, clearConsoleMessagesState, refreshStatic]);
+
+  // Register handlers for Web UI input
+  useWebInputRegistration({
+    onInput: handleFinalSubmit,
+    onAbort: cancelOngoingRequest,
+  });
 
   const { handleInput: vimHandleInput } = useVim(buffer, handleFinalSubmit);
 

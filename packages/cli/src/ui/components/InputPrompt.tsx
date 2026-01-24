@@ -914,7 +914,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         if (buffer.text.trim()) {
           // Check if a paste operation occurred recently to prevent accidental auto-submission
           if (recentUnsafePasteTime !== null) {
-            // Paste occurred recently in a terminal where we don't trust pastes
+            // Paste occurred in a terminal where we don't trust pastes
             // to be reported correctly so assume this paste was really a
             // newline that was part of the paste.
             // This has the added benefit that in the worst case at least users

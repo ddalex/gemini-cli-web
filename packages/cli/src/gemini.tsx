@@ -10,7 +10,9 @@ import { AppContainer } from './ui/AppContainer.js';
 import { loadCliConfig, parseArguments } from './config/config.js';
 import * as cliConfig from './config/config.js';
 import { readStdin } from './utils/readStdin.js';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import v8 from 'node:v8';
 import os from 'node:os';
 import dns from 'node:dns';
@@ -103,8 +105,41 @@ import { TerminalProvider } from './ui/contexts/TerminalContext.js';
 import { setupTerminalAndTheme } from './utils/terminalTheme.js';
 import { profiler } from './ui/components/DebugProfiler.js';
 import { runDeferredCommand } from './deferred.js';
+import {
+  createGeminiServer,
+  type GeminiServer,
+} from '@google/gemini-cli-server';
+import { parseWebServerConfig, findAvailablePort } from './server/webServer.js';
+import { webInputHandlerRegistry } from './server/webInputHandler.js';
+import type { CliArgs } from './config/config.js';
 
 const SLOW_RENDER_MS = 200;
+
+// ESM equivalent of __dirname
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Find the web dist folder - check multiple possible locations
+function findWebDistPath(): string {
+  const possiblePaths = [
+    // From bundle/gemini.js -> packages/web/dist
+    join(__dirname, '../packages/web/dist'),
+    // From packages/cli/dist/src/gemini.js -> packages/web/dist
+    join(__dirname, '../../../web/dist'),
+    // From packages/cli/dist/gemini.js -> packages/web/dist
+    join(__dirname, '../../web/dist'),
+  ];
+
+  for (const p of possiblePaths) {
+    if (existsSync(join(p, 'index.html'))) {
+      return p;
+    }
+  }
+
+  // Fallback - return first path and let server handle the error
+  return possiblePaths[0];
+}
+const webDistPath = findWebDistPath();
 
 export function validateDnsResolutionOrder(
   order: string | undefined,
@@ -176,6 +211,13 @@ ${reason.stack}`
   });
 }
 
+// Global reference to the web server for broadcasting (used in later steps)
+let webServerInstance: GeminiServer | null = null;
+
+export function getWebServer(): GeminiServer | null {
+  return webServerInstance;
+}
+
 export async function startInteractiveUI(
   config: Config,
   settings: LoadedSettings,
@@ -183,7 +225,65 @@ export async function startInteractiveUI(
   workspaceRoot: string = process.cwd(),
   resumedSessionData: ResumedSessionData | undefined,
   initializationResult: InitializationResult,
+  argv?: CliArgs,
 ) {
+  // Start Web UI server if enabled
+  const webConfig = parseWebServerConfig(argv || {});
+  if (webConfig.enabled) {
+    try {
+      const port = await findAvailablePort(webConfig.port);
+      webServerInstance = createGeminiServer({
+        port,
+        configInstance: config,
+        webDistPath,
+        onClientInput: (message: string) => {
+          debugLogger.log(
+            `[CLI] Web UI input callback triggered: "${message.substring(0, 50)}..."`,
+          );
+          const handled = webInputHandlerRegistry.handleInput(message);
+          debugLogger.log(`[CLI] Web UI input handled: ${handled}`);
+        },
+        onAbortRequest: () => {
+          debugLogger.log('Web UI abort requested');
+          webInputHandlerRegistry.handleAbort();
+        },
+        onToolConfirmation: (callId: string, outcome: unknown) => {
+          debugLogger.log(`Web UI tool confirmation: ${callId} -> ${outcome}`);
+          webInputHandlerRegistry.handleToolConfirmation(
+            callId,
+            outcome as Parameters<
+              typeof webInputHandlerRegistry.handleToolConfirmation
+            >[1],
+          );
+        },
+      });
+
+      const actualPort = await webServerInstance.start();
+      debugLogger.log(
+        `Web UI server started at http://localhost:${actualPort}`,
+      );
+
+      // Register cleanup
+      registerCleanup(async () => {
+        if (webServerInstance) {
+          await webServerInstance.stop();
+          webServerInstance = null;
+        }
+      });
+
+      // Open browser if enabled
+      if (webConfig.openBrowser && !config.isBrowserLaunchSuppressed()) {
+        const { default: open } = await import('open');
+        open(`http://localhost:${actualPort}`).catch((err: Error) => {
+          debugLogger.warn('Failed to open browser:', err.message);
+        });
+      }
+    } catch (err) {
+      debugLogger.warn('Failed to start Web UI server:', err);
+      // Continue without web server - non-fatal error
+    }
+  }
+
   // Never enter Ink alternate buffer mode when screen reader mode is enabled
   // as there is no benefit of alternate buffer mode when using a screen reader
   // and the Ink alternate buffer mode requires line wrapping harmful to
@@ -215,21 +315,24 @@ export async function startInteractiveUI(
   const { stdout: inkStdout, stderr: inkStderr } = createWorkingStdio();
 
   // Create wrapper component to use hooks inside render
-  const AppWrapper = () => {
-    useKittyKeyboardProtocol();
-    return (
-      <SettingsContext.Provider value={settings}>
-        <KeypressProvider
-          config={config}
-          debugKeystrokeLogging={settings.merged.general.debugKeystrokeLogging}
-        >
-          <MouseProvider
-            mouseEventsEnabled={mouseEventsEnabled}
-            debugKeystrokeLogging={
-              settings.merged.general.debugKeystrokeLogging
-            }
+      const AppWrapper = () => {
+      useKittyKeyboardProtocol();
+      return (
+        <SettingsContext.Provider value={settings}>
+          <KeypressProvider
+            config={config}
+            debugKeystrokeLogging={settings.merged.general.debugKeystrokeLogging}
           >
+<<<<<<< HEAD
             <TerminalProvider>
+=======
+            <MouseProvider
+              mouseEventsEnabled={mouseEventsEnabled}
+              debugKeystrokeLogging={
+                settings.merged.general.debugKeystrokeLogging
+              }
+            >
+>>>>>>> 5e5e70c64 (feat(server): local web server and CLI integration)
               <ScrollProvider>
                 <SessionStatsProvider>
                   <VimModeProvider settings={settings}>
@@ -239,10 +342,15 @@ export async function startInteractiveUI(
                       version={version}
                       resumedSessionData={resumedSessionData}
                       initializationResult={initializationResult}
+<<<<<<< HEAD
+=======
+                      webServer={webServerInstance}
+>>>>>>> 5e5e70c64 (feat(server): local web server and CLI integration)
                     />
                   </VimModeProvider>
                 </SessionStatsProvider>
               </ScrollProvider>
+<<<<<<< HEAD
             </TerminalProvider>
           </MouseProvider>
         </KeypressProvider>
@@ -250,6 +358,13 @@ export async function startInteractiveUI(
     );
   };
 
+=======
+            </MouseProvider>
+          </KeypressProvider>
+        </SettingsContext.Provider>
+      );
+    };
+>>>>>>> 5e5e70c64 (feat(server): local web server and CLI integration)
   const instance = render(
     process.env['DEBUG'] ? (
       <React.StrictMode>
@@ -662,6 +777,7 @@ export async function main() {
         process.cwd(),
         resumedSessionData,
         initializationResult,
+        argv,
       );
       return;
     }

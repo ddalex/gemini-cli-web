@@ -495,6 +495,11 @@ describe('gemini.tsx main function kitty protocol', () => {
       rawOutput: undefined,
       acceptRawOutputRisk: undefined,
       isCommand: undefined,
+      // Web UI options
+      web: undefined,
+      noWeb: undefined,
+      webPort: undefined,
+      noBrowser: undefined,
     });
 
     await act(async () => {
@@ -1308,7 +1313,8 @@ describe('startInteractiveUI', () => {
 
     // Verify all startup tasks were called
     expect(getVersion).toHaveBeenCalledTimes(1);
-    expect(registerCleanup).toHaveBeenCalledTimes(3);
+    // 4 cleanup registrations: mouse events, browser launch, web server, and render unmount
+    expect(registerCleanup).toHaveBeenCalledTimes(4);
 
     // Verify cleanup handler is registered with unmount function
     const cleanupFn = vi.mocked(registerCleanup).mock.calls[0][0];

@@ -80,6 +80,8 @@ import path from 'node:path';
 import { useSessionStats } from '../contexts/SessionContext.js';
 import { useKeypress } from './useKeypress.js';
 import type { LoadedSettings } from '../../config/settings.js';
+import { getWebServer } from '../../gemini.js';
+import { webInputHandlerRegistry } from '../../server/webInputHandler.js';
 
 type ToolResponseWithParts = ToolCallResponseInfo & {
   llmContent?: PartListUnion;
@@ -213,6 +215,14 @@ export const useGeminiStream = (
     return new GitService(config.getProjectRoot(), storage);
   }, [config, storage]);
 
+  // Broadcast thought updates to Web UI
+  useEffect(() => {
+    const webServer = getWebServer();
+    if (webServer) {
+      webServer.broadcast('thought', { thought });
+    }
+  }, [thought]);
+
   useEffect(() => {
     const handleRetryAttempt = (payload: RetryAttemptPayload) => {
       setRetryStatus(payload);
@@ -286,6 +296,48 @@ export const useGeminiStream = (
   const streamingState = useMemo(
     () => calculateStreamingState(isResponding, toolCalls),
     [isResponding, toolCalls],
+  );
+
+  // Register tool confirmation handler for Web UI
+  const toolCallsRef = useRef(toolCalls);
+  useEffect(() => {
+    toolCallsRef.current = toolCalls;
+  }, [toolCalls]);
+
+  useEffect(() => {
+    webInputHandlerRegistry.registerToolConfirmationHandler(
+      (callId, outcome) => {
+        const toolCall = toolCallsRef.current.find(
+          (tc) => tc.request.callId === callId,
+        );
+        if (toolCall && toolCall.status === 'awaiting_approval') {
+          const details =
+            toolCall.confirmationDetails as ToolCallConfirmationDetails;
+          if (details?.onConfirm) {
+            details.onConfirm(outcome);
+          }
+        } else {
+          debugLogger.warn(
+            `Received confirmation for unknown or non-awaiting tool call: ${callId}`,
+          );
+        }
+      },
+    );
+  }, []);
+
+  // Broadcast tool updates to Web UI
+  useEffect(() => {
+    const webServer = getWebServer();
+    if (webServer && toolCalls.length > 0) {
+      webServer.broadcastToolUpdate(toolCalls);
+    }
+  }, [toolCalls]);
+
+  const pendingToolCallGroupDisplay = useMemo(
+    () =>
+      toolCalls.length ? mapTrackedToolCallsToDisplay(toolCalls) : undefined,
+    [toolCalls],
+  );
   );
 
   // Reset tracking when a new batch of tools starts
@@ -520,6 +572,24 @@ export const useGeminiStream = (
     }
   }, [isResponding]);
 
+  // Broadcast streaming state changes to Web UI
+  const prevStreamingStateRef = useRef<StreamingState>(StreamingState.Idle);
+  useEffect(() => {
+    const webServer = getWebServer();
+    if (webServer) {
+      webServer.broadcast('streaming_state', { state: streamingState });
+
+      // Broadcast 'done' when transitioning from Responding to Idle
+      if (
+        prevStreamingStateRef.current === StreamingState.Responding &&
+        streamingState === StreamingState.Idle
+      ) {
+        webServer.broadcast('done', {});
+      }
+    }
+    prevStreamingStateRef.current = streamingState;
+  }, [streamingState]);
+
   const cancelOngoingRequest = useCallback(() => {
     if (
       streamingState !== StreamingState.Responding &&
@@ -716,6 +786,12 @@ export const useGeminiStream = (
             userMessageTimestamp,
           );
           localQueryToSendToGemini = trimmedQuery;
+
+          // Broadcast user message to Web UI
+          const webServer = getWebServer();
+          if (webServer) {
+            webServer.broadcast('user_message', { content: trimmedQuery });
+          }
         }
       } else {
         // It's a function response (PartListUnion that isn't a string)
@@ -755,6 +831,13 @@ export const useGeminiStream = (
         // Prevents additional output after a user initiated cancel.
         return '';
       }
+
+      // Broadcast chunk to Web UI
+      const webServer = getWebServer();
+      if (webServer) {
+        webServer.broadcast('chunk', { content: eventValue });
+      }
+
       let newGeminiMessageBuffer = currentGeminiMessageBuffer + eventValue;
       if (
         pendingHistoryItemRef.current?.type !== 'gemini' &&
