@@ -50,6 +50,7 @@ import { isFunctionResponse } from '../utils/messageInspectors.js';
 import { partListUnionToString } from './geminiRequest.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
 import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
+import { debugLogger } from '../utils/debugLogger.js';
 import {
   applyModelSelection,
   createAvailabilityContextProvider,
@@ -920,6 +921,20 @@ export class GeminiChat {
         );
       }
       if (finishReason === FinishReason.MALFORMED_FUNCTION_CALL) {
+        // Log diagnostic info to help debug what the model was trying to do
+        debugLogger.warn(
+          '[GeminiChat] MALFORMED_FUNCTION_CALL detected. Model response parts:',
+          JSON.stringify(
+            consolidatedParts.map((part) => ({
+              hasText: !!part.text,
+              textPreview: part.text?.substring(0, 200),
+              hasFunctionCall: !!part.functionCall,
+              functionCall: part.functionCall,
+            })),
+            null,
+            2,
+          ),
+        );
         throw new InvalidStreamError(
           'Model stream ended with malformed function call.',
           'MALFORMED_FUNCTION_CALL',

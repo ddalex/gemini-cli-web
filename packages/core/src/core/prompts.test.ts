@@ -271,17 +271,14 @@ describe('Core System Prompt (prompts.ts)', () => {
 
       const prompt = getCoreSystemPrompt(testConfig);
       if (expectCodebaseInvestigator) {
-        expect(prompt).toContain(
-          `your **first and primary action** must be to delegate to the '${CodebaseInvestigatorAgent.name}' agent`,
-        );
+        expect(prompt).toContain(`**Always delegate first**`);
+        expect(prompt).toContain(`'${CodebaseInvestigatorAgent.name}' agent`);
         expect(prompt).toContain(`do not ignore the output of the agent`);
         expect(prompt).not.toContain(
           "Use 'grep_search' and 'glob' search tools extensively",
         );
       } else {
-        expect(prompt).not.toContain(
-          `your **first and primary action** must be to delegate to the '${CodebaseInvestigatorAgent.name}' agent`,
-        );
+        expect(prompt).not.toContain(`**Always delegate first**`);
         expect(prompt).toContain(
           "Use 'grep_search' and 'glob' search tools extensively",
         );
